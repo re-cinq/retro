@@ -22,6 +22,7 @@ I7: At most one item is marked as currently being discussed at a time; clicking 
 
 S1: A user on the same board, using the same secret, sees other users' updates immediately without refreshing the page.
 S2: Two users editing the same item at the same time end up with both sets of changes merged, not one overwriting the other.
+S3: A user can see the number of users currently viewing the same board.
 
 ## Persistence
 
