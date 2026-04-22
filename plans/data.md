@@ -112,6 +112,22 @@ Edge cases considered:
 - **Replay attacks**: a signaling-server attacker could replay captured encrypted Yjs sync messages. Yjs updates are idempotent and append-only, so replay is harmless — it cannot un-delete, cannot forge, cannot fork state.
 - **Canary tampering**: a malicious peer with the correct key could overwrite `meta.canary` with valid ciphertext containing garbage magic, breaking future joiners. Mitigations: (a) validate incoming updates that touch `meta.canary` and refuse to persist one we can't decrypt, (b) if the canary ever fails to decrypt after a successful open, treat it as a bug report, not silent drop. Low-risk in practice because only legitimate holders of the password can author such an update.
 
+## Parallel universes and hijacking
+
+A board URL alone means nothing. What makes a board *the* team's board is the secret used to open it, not the URL. Because the room id and the local-persistence bucket are both derived as `sha256(slug || passwordKey)`, two users who visit the same URL with different secrets occupy entirely separate worlds:
+
+- They join different WebRTC rooms, so they never discover each other on the signaling server.
+- They read from and write to different IndexedDB buckets, so they never see each other's local state.
+- Each sees a fully working, initially empty board at that URL — oblivious to the other.
+
+An outsider who guesses or stumbles onto your URL therefore cannot see, read, edit, or corrupt your board. They get their own parallel universe at the same URL that your team is invisible to. "Hijacking the URL while the team is between retros" is not a meaningful threat in this design.
+
+The residual risk is abuse *by someone who has your secret*. The secret is the entire security boundary; anyone holding it is indistinguishable, to the protocol, from a legitimate member. Mitigations, in order of effort:
+
+- **Backups** (see "Backup & restore"): any team member can export the current state and keep the file offline. If a secret-holder trashes the board, restore the backup onto a new URL/secret and carry on.
+- **Secret rotation**: if the secret leaks, pick a new one. New secret derives a new key, a new room id, and a new bucket, so the old credential becomes useless on the same URL. Migrate state across by exporting from the old-secret universe and importing into the new-secret universe.
+- **Creator-pubkey signing (not MVP)**: give a board a creator keypair at first write, sign every op, reject ops not signed by an authorized key. This ends the "secret-holder = authorized" equivalence at the cost of real key-management complexity. Revisit if the trust model needs strengthening.
+
 ## Local persistence
 
 - Store via `y-indexeddb` under the key `retro:<sha256(slug || passwordKey)>` — same hash as the room id. Two different passwords for the same slug get independent buckets, so a user who mistypes doesn't pollute their real board.
