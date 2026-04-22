@@ -39,7 +39,6 @@ doc.getMap('items')                  # keyed by item id (uuid)
     order:      string               # fractional index within (retroId, column)
     text:       Y.Text               # concurrent edits merge char-by-char
     votes:      Y.Map<userId, true>  # set semantics, idempotent add/remove
-    createdBy:  string               # name snapshot at creation time
     createdAt:  number               # wall clock, informational
 
 doc.getArray('archives')             # ordered list of { retroId, endedAt, name } headers
@@ -68,9 +67,10 @@ Downside: the doc grows over time. Addressable later via offline compaction (`en
 
 ## Identity
 
-- `userId`: uuid in `localStorage`, per device, per board (`retro:userId:<boardSlug>`). Used for votes and `createdBy` attribution. Per-board scoping prevents cross-board correlation if the value leaks.
-- Display name: free-form, editable, stored in `localStorage` globally, broadcast via awareness. Item `createdBy` is a name snapshot at creation time — renaming yourself doesn't rewrite history, which matches stickies.
-- Yjs `clientID` is the transport-level id (per tab/session). We ignore it for application semantics; only Yjs's internal machinery uses it.
+The app has no user identities — the UI is anonymous. The only identity-like value is a per-device vote id:
+
+- `userId`: uuid in `localStorage`, per device, per board (`retro:userId:<boardSlug>`). Used only to key votes so the same device cannot double-count its own vote. Per-board scoping prevents cross-board correlation if the value leaks.
+- Yjs `clientID` is the transport-level id (per tab/session). We ignore it for application semantics; only Yjs's internal machinery uses it. A persistent `userId` is needed because `clientID` resets every session — votes would not survive reload without one.
 
 ## Transport & signaling
 
