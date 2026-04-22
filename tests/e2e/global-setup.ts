@@ -1,7 +1,9 @@
 import { spawn, ChildProcess } from 'node:child_process';
 import { createConnection } from 'node:net';
 import { resolve } from 'node:path';
-import { SIGNALING_PORT } from './signaling-config';
+
+// Keep in sync with playwright.config.ts.
+const SIGNALING_PORT = 4444;
 
 let child: ChildProcess | null = null;
 

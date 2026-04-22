@@ -7,10 +7,5 @@
     "allowSyntheticDefaultImports": true,
     "strict": true
   },
-  "include": [
-    "vite.config.ts",
-    "playwright.config.ts",
-    "tests/e2e/signaling-config.ts",
-    "scripts/**/*.mjs"
-  ]
+  "include": ["vite.config.ts", "playwright.config.ts", "scripts/**/*.mjs"]
 }

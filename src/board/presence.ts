@@ -8,22 +8,31 @@
 // cannot decrypt" — which breaks feature A2.
 //
 // This probe subscribes to a slug-derived topic on the same signaling server
-// with no encryption. Every client publishes its peer id periodically.
-// Anyone can count peers on the slug, regardless of their board password.
+// with no encryption. Every client publishes its peer id periodically and
+// advertises whether it currently holds a decryptable canary. The canary
+// flag lets a joiner distinguish "someone is here and has a canary I should
+// be receiving over webrtc" from "someone is here but hasn't materialised a
+// canary yet" — the former is the wrong-password/network-trouble signature.
 //
 // Privacy cost: any passive observer of the signaling server can infer how
-// many clients are active on a slug. The slug-derived WebRTC room id already
-// exposes this, so the probe adds no new leak.
+// many clients are active on a slug and whether any of them has materialised
+// a canary. The slug-derived WebRTC room id already exposes the peer count,
+// so the additional leak is one bit per peer.
 
 export type PresenceProbe = {
   stop: () => void;
   seenAnyPeer: () => boolean;
+  seenPeerWithCanary: () => boolean;
+  setLocalCanaryStatus: (hasCanary: boolean) => void;
 };
+
+type PeerInfo = { hasCanary: boolean };
 
 export function startPresenceProbe(signalingUrl: string, slug: string): PresenceProbe {
   const topic = `retro-presence:${slug}`;
   const selfId = crypto.randomUUID();
-  const seen = new Set<string>();
+  const seen = new Map<string, PeerInfo>();
+  let selfHasCanary = false;
   let stopped = false;
   let announceTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -31,7 +40,13 @@ export function startPresenceProbe(signalingUrl: string, slug: string): Presence
 
   const announce = () => {
     if (ws.readyState !== WebSocket.OPEN) return;
-    ws.send(JSON.stringify({ type: 'publish', topic, data: { peerId: selfId } }));
+    ws.send(
+      JSON.stringify({
+        type: 'publish',
+        topic,
+        data: { peerId: selfId, hasCanary: selfHasCanary },
+      }),
+    );
   };
 
   ws.addEventListener('open', () => {
@@ -49,7 +64,7 @@ export function startPresenceProbe(signalingUrl: string, slug: string): Presence
       const m = JSON.parse(String(ev.data)) as {
         type?: string;
         topic?: string;
-        data?: { peerId?: string };
+        data?: { peerId?: string; hasCanary?: boolean };
       };
       if (
         m.type === 'publish' &&
@@ -58,7 +73,7 @@ export function startPresenceProbe(signalingUrl: string, slug: string): Presence
         m.data.peerId !== selfId
       ) {
         const isNew = !seen.has(m.data.peerId);
-        seen.add(m.data.peerId);
+        seen.set(m.data.peerId, { hasCanary: !!m.data.hasCanary });
         // The signaling server does not replay past publishes to new
         // subscribers, so a newcomer only sees us on our next periodic tick.
         // Re-announce immediately when we spot someone new so the discovery
@@ -81,5 +96,15 @@ export function startPresenceProbe(signalingUrl: string, slug: string): Presence
       }
     },
     seenAnyPeer: () => seen.size > 0,
+    seenPeerWithCanary: () => {
+      for (const info of seen.values()) if (info.hasCanary) return true;
+      return false;
+    },
+    setLocalCanaryStatus: (hasCanary) => {
+      if (selfHasCanary === hasCanary) return;
+      selfHasCanary = hasCanary;
+      // Push the updated state out immediately so joiners mid-tick see it.
+      announce();
+    },
   };
 }

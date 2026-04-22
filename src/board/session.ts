@@ -21,7 +21,7 @@ export type BoardSession = {
   room: string;
 };
 
-export type OpenError = 'wrong-password' | 'error';
+export type OpenError = 'wrong-password' | 'connection-trouble' | 'error';
 
 export type OpenResult =
   | { ok: true; session: BoardSession }
@@ -71,6 +71,7 @@ export async function openSession(params: OpenParams): Promise<OpenResult> {
     }
     const webrtc = startWebrtc(room, doc, signaling, rawKey);
     const presence = startPresenceProbe(signaling[0], slug);
+    presence.setLocalCanaryStatus(true);
     localStorage.setItem(fingerprintKey, bucket);
     return { ok: true, session: { doc, persistence, webrtc, presence, key, slug, bucket, room } };
   }
@@ -100,35 +101,42 @@ export async function openSession(params: OpenParams): Promise<OpenResult> {
       destroy(webrtc, persistence, doc, presence);
       return { ok: false, reason: 'wrong-password', message: 'Wrong password for this board.' };
     }
+    presence.setLocalCanaryStatus(true);
     localStorage.setItem(fingerprintKey, bucket);
     return { ok: true, session: { doc, persistence, webrtc, presence, key, slug, bucket, room } };
   }
 
-  if (outcome === 'timeout-with-peers') {
-    // Leave the providers alive for a short window so DevTools can inspect
-    // the live webrtc/awareness state after a failed open. They'll be torn
-    // down when the component unmounts (close tab or navigate away).
+  if (outcome === 'wrong-password' || outcome === 'connection-trouble') {
     if (typeof window !== 'undefined') {
+      const webrtcConns = webrtc.room?.webrtcConns?.size ?? 0;
       console.warn(
-        '[retro] wrong-password: peers detected on presence but no decryptable canary arrived. ' +
-          'webrtcConns=' +
-          (webrtc.room?.webrtcConns?.size ?? 0) +
-          ' awareness=' +
-          webrtc.awareness.getStates().size,
+        `[retro] ${outcome}: peer advertised a canary but we couldn't decrypt one. ` +
+          `webrtcConns=${webrtcConns} awareness=${webrtc.awareness.getStates().size}`,
       );
     }
-    // Still surface the error to the UI, but keep the providers for 30s so
-    // you can inspect window.__retroDebug.
+    // Keep providers alive briefly so DevTools can still inspect live state.
     setTimeout(() => destroy(webrtc, persistence, doc, presence), 30_000);
-    return { ok: false, reason: 'wrong-password', message: 'Wrong password for this board.' };
+    return {
+      ok: false,
+      reason: outcome,
+      message:
+        outcome === 'wrong-password'
+          ? 'Wrong password for this board.'
+          : "Couldn't reach other users on this board. Check your network and try again.",
+    };
   }
 
-  // outcome === 'timeout-no-peers' → creator path. Only the canary needs to
-  // land now — currentRetroId is materialized lazily by addItem() so that a
+  // outcome === 'creator-path' → no peer is advertising a canary, so either
+  // we are alone or the other peer(s) are still initialising. Materialize our
+  // own canary. If another peer materialises theirs too, LWW resolves and
+  // both decrypt to the same magic, so no conflict.
+  //
+  // currentRetroId is materialized lazily by addItem() — not here — so that a
   // backup imported before the first write can contribute its own value
   // without losing an LWW race against an eagerly-set placeholder.
   const newCanary = await encryptCanary(key);
   meta.set('canary', newCanary);
+  presence.setLocalCanaryStatus(true);
   localStorage.setItem(fingerprintKey, bucket);
   return { ok: true, session: { doc, persistence, webrtc, presence, key, slug, bucket, room } };
 }
@@ -155,12 +163,31 @@ function startWebrtc(
   return provider;
 }
 
-type CanaryOutcome = 'canary' | 'timeout-with-peers' | 'timeout-no-peers';
+type CanaryOutcome = 'canary' | 'creator-path' | 'wrong-password' | 'connection-trouble';
 
+// Decide the session's fate after the canary race window expires.
+//
+// Signals we use:
+//   presence.seenPeerWithCanary() — another client on this slug has advertised
+//     over the unencrypted probe that they hold a decryptable canary.
+//   webrtcConns.size              — y-webrtc signaling decryption succeeded
+//     against at least one remote (same password at y-webrtc level).
+//
+// If a peer claims to have a canary but we never got one:
+//   webrtcConns = 0  → y-webrtc couldn't even exchange signaling with them,
+//                       meaning their y-webrtc password differs from ours.
+//                       That's the wrong-password signature.
+//   webrtcConns > 0  → signaling succeeded (same y-webrtc password) but the
+//                       DataChannel never carried a canary. Almost always a
+//                       NAT/firewall/mDNS problem rather than a password one.
+//
+// If nobody advertises a canary, we treat ourselves as the creator — either
+// we're alone, or everyone is still initialising; concurrent creators with
+// the same password reconcile via Yjs LWW on meta.canary.
 function raceForCanary(
   doc: Y.Doc,
   webrtc: WebrtcProvider,
-  presence: { seenAnyPeer: () => boolean },
+  presence: { seenAnyPeer: () => boolean; seenPeerWithCanary: () => boolean },
   timeoutMs: number,
 ): Promise<CanaryOutcome> {
   const meta = getMeta(doc);
@@ -181,9 +208,12 @@ function raceForCanary(
     meta.observe(observer);
 
     const timer = setTimeout(() => {
-      const webrtcPeers = webrtc.room?.webrtcConns?.size ?? 0;
-      const anyPeer = presence.seenAnyPeer() || webrtcPeers > 0;
-      done(anyPeer ? 'timeout-with-peers' : 'timeout-no-peers');
+      if (!presence.seenPeerWithCanary()) {
+        done('creator-path');
+        return;
+      }
+      const webrtcConns = webrtc.room?.webrtcConns?.size ?? 0;
+      done(webrtcConns > 0 ? 'connection-trouble' : 'wrong-password');
     }, timeoutMs);
   });
 }

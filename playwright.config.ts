@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
-import { SIGNALING_URL } from './tests/e2e/signaling-config';
+
+// Keep this in sync with tests/e2e/global-setup.ts — both need the port to
+// match. Kept inline to avoid a cross-tsconfig shared module.
+const SIGNALING_URL = 'ws://127.0.0.1:4444';
 
 export default defineConfig({
   testDir: './tests/e2e',
