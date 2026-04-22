@@ -40,45 +40,57 @@ export function Item({
             }}
             autoFocus
           />
-          <button type="submit" aria-label="Save item">
+          <button type="submit" aria-label="Save item" className="item-button item-button-primary">
             Save
           </button>
         </form>
       ) : (
         <div className="item-view">
-          <span className="item-text">{item.text}</span>
           <button
             type="button"
-            aria-label={item.isDiscussed ? 'Stop discussing' : 'Discuss'}
-            onClick={() => toggleDiscuss(doc, item.id)}
-          >
-            {item.isDiscussed ? 'Discussing' : 'Discuss'}
-          </button>
-          <button
-            type="button"
+            className="item-vote"
             aria-label={item.votedByMe ? 'Remove vote' : 'Vote'}
             onClick={() => toggleVote(doc, item.id, userId)}
             data-voted={item.votedByMe ? 'true' : 'false'}
           >
-            {item.votedByMe ? 'Voted' : 'Vote'}
+            <span className="item-vote-icon" aria-hidden="true">
+              ▲
+            </span>
+            <span
+              className="vote-count"
+              data-testid="vote-count"
+              aria-label="Vote count"
+            >
+              {item.voteCount}
+            </span>
           </button>
-          <span
-            className="vote-count"
-            data-testid="vote-count"
-            aria-label="Vote count"
-          >
-            {item.voteCount}
-          </span>
-          <button type="button" aria-label="Edit item" onClick={() => setEditing(true)}>
-            Edit
-          </button>
-          <button
-            type="button"
-            aria-label="Delete item"
-            onClick={() => deleteItem(doc, item.id)}
-          >
-            Delete
-          </button>
+          <span className="item-text">{item.text}</span>
+          <div className="item-actions">
+            <button
+              type="button"
+              className="item-button"
+              aria-label={item.isDiscussed ? 'Stop discussing' : 'Discuss'}
+              onClick={() => toggleDiscuss(doc, item.id)}
+            >
+              {item.isDiscussed ? 'Discussing' : 'Discuss'}
+            </button>
+            <button
+              type="button"
+              className="item-button"
+              aria-label="Edit item"
+              onClick={() => setEditing(true)}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              className="item-button item-button-danger"
+              aria-label="Delete item"
+              onClick={() => deleteItem(doc, item.id)}
+            >
+              Delete
+            </button>
+          </div>
         </div>
       )}
     </li>

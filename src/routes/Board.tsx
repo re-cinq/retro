@@ -16,12 +16,17 @@ import { ConnectionStatus } from '../ui/ConnectionStatus';
 import { PasswordPrompt } from '../ui/PasswordPrompt';
 import { ViewerCount } from '../ui/ViewerCount';
 
-const COLUMNS = [
-  { id: 'happy', label: 'Happy' },
-  { id: 'idea', label: 'Idea' },
-  { id: 'sad', label: 'Sad' },
-  { id: 'action', label: 'Action' },
+const MAIN_COLUMNS = [
+  { id: 'happy', label: 'Happy', prompt: "We're glad that…" },
+  { id: 'idea', label: 'Idea', prompt: "We're wondering about…" },
+  { id: 'sad', label: 'Sad', prompt: "It wasn't so great that…" },
 ] as const;
+
+const ACTION_COLUMN = {
+  id: 'action',
+  label: 'Action',
+  prompt: 'Add an action item…',
+} as const;
 
 const SIGNALING: string[] = [
   import.meta.env.VITE_SIGNALING_URL ?? 'wss://signaling.yjs.dev',
@@ -54,10 +59,6 @@ export function Board() {
     };
   }, []);
 
-  // When the browser reports offline, explicitly disconnect webrtc.
-  // Playwright's context.setOffline, and real-world OS network drops, do not
-  // always tear down already-established WebRTC DataChannels — without this
-  // the app would keep broadcasting over the stale channel.
   useEffect(() => {
     if (state.kind !== 'open') return;
     const { webrtc } = state.session;
@@ -106,35 +107,39 @@ export function Board() {
   return (
     <div className="board">
       <header className="board-header">
-        <h1>Retro</h1>
-        <span className="slug" data-testid="slug">
-          {safeSlug}
-        </span>
-        {state.kind === 'open' && (
-          <>
-            <ConnectionStatus />
-            <button
-              type="button"
-              className="end-retro-button"
-              onClick={() => endRetro(state.session.doc)}
-            >
-              End retro
-            </button>
-            <button
-              type="button"
-              className="archive-toggle"
-              onClick={() => setArchiveOpen((v) => !v)}
-              aria-expanded={archiveOpen}
-            >
-              {archiveOpen ? 'Back to board' : 'Archived retros'}
-            </button>
-            <BackupControls session={state.session} />
-            <span className="viewer-count-wrap" aria-label="Viewers online">
-              <ViewerCount awareness={state.session.webrtc.awareness} />
-              <span className="viewer-count-label"> online</span>
-            </span>
-          </>
-        )}
+        <div className="board-header-brand">
+          <h1>Retro</h1>
+          <span className="slug" data-testid="slug">
+            {safeSlug}
+          </span>
+        </div>
+        <div className="board-header-actions">
+          {state.kind === 'open' && (
+            <>
+              <ConnectionStatus />
+              <span className="viewer-count-wrap" aria-label="Viewers online">
+                <ViewerCount awareness={state.session.webrtc.awareness} />
+                <span className="viewer-count-label"> online</span>
+              </span>
+              <button
+                type="button"
+                className="header-button"
+                onClick={() => setArchiveOpen((v) => !v)}
+                aria-expanded={archiveOpen}
+              >
+                {archiveOpen ? 'Back to board' : 'Archived retros'}
+              </button>
+              <button
+                type="button"
+                className="header-button"
+                onClick={() => endRetro(state.session.doc)}
+              >
+                End retro
+              </button>
+              <BackupControls session={state.session} />
+            </>
+          )}
+        </div>
       </header>
       {state.kind === 'open' ? (
         archiveOpen ? (
@@ -144,16 +149,30 @@ export function Board() {
             onClose={() => setArchiveOpen(false)}
           />
         ) : (
-          <div className="columns" data-testid="columns">
-            {COLUMNS.map((c) => (
+          <div className="board-body" data-testid="columns">
+            <div className="columns-main">
+              {MAIN_COLUMNS.map((c) => (
+                <Column
+                  key={c.id}
+                  doc={state.session.doc}
+                  id={c.id}
+                  label={c.label}
+                  prompt={c.prompt}
+                  userId={userId}
+                  variant="main"
+                />
+              ))}
+            </div>
+            <div className="columns-action">
               <Column
-                key={c.id}
                 doc={state.session.doc}
-                id={c.id}
-                label={c.label}
+                id={ACTION_COLUMN.id}
+                label={ACTION_COLUMN.label}
+                prompt={ACTION_COLUMN.prompt}
                 userId={userId}
+                variant="action"
               />
-            ))}
+            </div>
           </div>
         )
       ) : (
