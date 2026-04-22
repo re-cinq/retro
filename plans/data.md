@@ -26,10 +26,11 @@ One `Y.Doc` per board. Everything sits inside it so the single doc is the unit o
 
 ```
 doc.getMap('meta')
-  name:            string            # board display name
-  createdAt:       number            # wall clock, informational
-  currentRetroId:  string            # bump to start a new retro (see archive below)
-  canary:          Uint8Array        # AES-GCM ciphertext of a known magic; wrong-password detection
+  name:                      string         # board display name
+  createdAt:                 number         # wall clock, informational
+  currentRetroId:            string         # bump to start a new retro (see archive below)
+  currentlyDiscussedItemId:  string | null  # board-wide focus pointer; at most one item
+  canary:                    Uint8Array     # AES-GCM ciphertext of a known magic; wrong-password detection
 
 doc.getMap('items')                  # keyed by item id (uuid)
   <itemId>: Y.Map
@@ -38,7 +39,6 @@ doc.getMap('items')                  # keyed by item id (uuid)
     order:      string               # fractional index within (retroId, column)
     text:       Y.Text               # concurrent edits merge char-by-char
     votes:      Y.Map<userId, true>  # set semantics, idempotent add/remove
-    discussed:  boolean
     createdBy:  string               # name snapshot at creation time
     createdAt:  number               # wall clock, informational
 
@@ -52,7 +52,8 @@ The fine-grained reasoning for each choice:
 - **`text` as `Y.Text`, not a string field.** Two participants editing the same card at the same time merge cleanly instead of one overwriting the other.
 - **Votes as `Y.Map<userId, true>`, not a counter.** Shared counters are the classic CRDT trap: concurrent `+1`s either collapse or double-count depending on implementation. Votes are naturally a set — "which users voted?" — and a keyed map is idempotent: adding the same user id twice is a no-op, and remove-vs-add on the same key resolves by Yjs LWW (effectively last-toggle-wins, which matches user intent for a toggle).
 - **`userId`, not `clientID`, for vote keys.** Yjs `clientID` changes every tab/session. We want a persistent per-device id: a uuid in `localStorage` under a board-scoped key. Caveat: a user with two devices can vote twice. This matches the physical sticky-note precedent and is not worth solving in v1.
-- **`discussed` and `column` as plain fields.** Concurrent toggles use Yjs's map-field LWW. Last write wins deterministically by HLC across clients. This is fine for booleans and small enums.
+- **`column` as a plain field.** Concurrent column changes use Yjs's map-field LWW — last write wins deterministically by HLC across clients. Acceptable for a small enum.
+- **`currentlyDiscussedItemId` as a board-level pointer, not per-item booleans.** The rule is "at most one item is the current focus at a time" — a cross-item invariant that per-item booleans cannot enforce under concurrent edits. If item A is focused and two users simultaneously click B and C, per-item booleans produce `A=false, B=true, C=true` after merge: two items focused, invariant broken. A single pointer field collapses both clicks into concurrent writes to the same field, which LWW resolves to one winner, and everyone agrees on exactly one focused item. Dangling pointers (the referenced item has been deleted or belongs to an archived retro) are treated by the UI as "no current focus" — no GC required.
 
 ### Archiving without data loss
 
@@ -168,6 +169,7 @@ These are the scenarios every CRDT design should be tested against explicitly.
 10. **Cold join with no local state and no peers**: user sees an empty board. First write materializes the canary. When someone else with the same password eventually connects, the canaries collide via LWW (harmlessly, since both decrypt to the magic) and items merge normally.
 11. **Slow clocks**: Yjs ordering uses Lamport/HLC clocks, not wall clocks, so skew doesn't break merge. `createdAt` fields are display-only.
 12. **Cap exceeded**: more than ~20 concurrent peers hit the `y-webrtc` mesh cap. Late joiners still sync via indirect updates propagated through the existing mesh; document the soft limit.
+13. **Concurrent focus change**: two users click different items to make each the focus at the same time. Both writes go to `meta.currentlyDiscussedItemId`; LWW picks one winner. Both clients end up agreeing on exactly one focused item — the at-most-one invariant holds.
 
 ## Verification plan
 
