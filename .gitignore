@@ -7,6 +7,8 @@ test-results/
 playwright-report/
 blob-report/
 .playwright/
+.wrangler/
+.dev.vars
 *.log
 .DS_Store
 
@@ -18,3 +20,5 @@ playwright.config.js
 playwright.config.d.ts
 tests/e2e/signaling-config.js
 tests/e2e/signaling-config.d.ts
+worker/*.js
+worker/*.d.ts

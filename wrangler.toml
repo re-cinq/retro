@@ -1,0 +1,26 @@
+name = "retro-board"
+main = "worker/index.ts"
+compatibility_date = "2026-04-01"
+
+# Custom domain is declared here so `wrangler deploy` attaches it without any
+# dashboard step. The parent zone `re-cinq.com` must be on the same Cloudflare
+# account for this to provision automatically.
+routes = [
+  { pattern = "retro.re-cinq.com", custom_domain = true }
+]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+# React Router owns client-side routes like /r/<slug>. The SPA fallback makes
+# ASSETS return /index.html for anything that doesn't match a built file, so
+# deep links work without a Worker hop.
+not_found_handling = "single-page-application"
+
+[[durable_objects.bindings]]
+name = "SIGNALING"
+class_name = "SignalingRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SignalingRoom"]
