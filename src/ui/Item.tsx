@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type * as Y from 'yjs';
 import {
   cycleDiscuss,
@@ -53,9 +53,17 @@ export function Item({
   const [editing, setEditing] = useState(false);
   const yText = useMemo(() => getItemYText(doc, item.id), [doc, item.id]);
   const { value, onChange, inputRef } = useYTextInput(yText);
+  const liRef = useRef<HTMLLIElement>(null);
+
+  useEffect(() => {
+    if (item.isBeingDiscussed) {
+      liRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [item.isBeingDiscussed]);
 
   return (
     <li
+      ref={liRef}
       className="item"
       data-item-id={item.id}
       data-discuss-state={discussState(item)}

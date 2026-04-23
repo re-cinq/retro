@@ -22,6 +22,7 @@ I9: When an item becomes the one currently being discussed, a 5-minute countdown
 I10: When an item stops being the one currently being discussed (cleared, or the marker moves to another item), its countdown stops and is no longer shown.
 I11: The countdown's remaining time is consistent across users to within a few seconds, including for users who join mid-discussion or reload the page.
 I12: When the countdown reaches zero, it stays at zero and the item remains marked as being discussed; nothing changes until a user clicks to clear or move the discussion marker.
+I13: When an item becomes the one currently being discussed, every user's view scrolls so that item is visible.
 
 ## Sync
 

@@ -252,6 +252,56 @@ test('I12: the countdown parks at 0:00 and leaves the discussion marker in place
   await expect(item).toHaveAttribute('data-discuss-state', 'active');
 });
 
+test('I13: marking an item as being discussed scrolls every viewer to it', async ({
+  browser,
+}) => {
+  const board = freshBoard();
+  const ctx1 = await browser.newContext({ viewport: { width: 1280, height: 480 } });
+  const ctx2 = await browser.newContext({ viewport: { width: 1280, height: 480 } });
+
+  try {
+    const page1 = await openBoard(ctx1, board);
+    const page2 = await openBoard(ctx2, board);
+
+    // Add enough items that the last one is well below the fold in both viewers.
+    for (let i = 0; i < 30; i++) {
+      await page1.getByTestId('add-input-happy').fill(`topic-${i}`);
+      await page1.getByTestId('add-button-happy').click();
+    }
+    const target = 'topic-29';
+    const item1 = page1.getByTestId('items-happy').locator('li.item').filter({ hasText: target });
+    const item2 = page2.getByTestId('items-happy').locator('li.item').filter({ hasText: target });
+    await expect(item2).toHaveCount(1, { timeout: 10_000 });
+
+    // Put both viewers at the very top so the target is off-screen.
+    await page1.evaluate(() => window.scrollTo(0, 0));
+    await page2.evaluate(() => window.scrollTo(0, 0));
+    await expect(item1).not.toBeInViewport();
+    await expect(item2).not.toBeInViewport();
+
+    // Set the discussion marker via the CRDT directly rather than a click —
+    // Playwright's click would auto-scroll page1 to the target before firing,
+    // masking whether our own scroll-into-view ran.
+    await page1.evaluate((text) => {
+      const doc = (window as unknown as { __retroSession: { doc: any } }).__retroSession.doc;
+      const items = doc.getMap('items');
+      let found: string | null = null;
+      items.forEach((v: any, k: string) => {
+        if ((v.get('text') as any).toString() === text) found = k;
+      });
+      const meta = doc.getMap('meta');
+      meta.set('currentlyDiscussedItemId', found);
+      meta.set('discussionStartedAt', Date.now());
+    }, target);
+
+    await expect(item1).toBeInViewport();
+    await expect(item2).toBeInViewport();
+  } finally {
+    await ctx1.close();
+    await ctx2.close();
+  }
+});
+
 test('I3: a user can delete an existing item', async ({ context, board }) => {
   const page = await openBoard(context, board);
   const col = page.getByTestId('items-idea');
