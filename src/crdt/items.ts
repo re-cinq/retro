@@ -17,34 +17,30 @@ export type ItemView = {
   discussionStartedAt?: number;
 };
 
-// plain → being-discussed → has-been-discussed → plain. Only one item can be
-// being-discussed at a time; if a plain item is clicked while another is being
-// discussed, that other item rolls forward to has-been-discussed so the
-// progress isn't lost.
+// Clicking cycles: active item → done, any other item (fresh or already done)
+// → active. A done item re-clicked reactivates with a fresh countdown; whatever
+// was active before rolls forward to done.
 export function cycleDiscuss(doc: Y.Doc, itemId: string): void {
   const items = getItems(doc);
   const item = items.get(itemId);
   if (!item) return;
   const meta = getMeta(doc);
   const current = meta.get('currentlyDiscussedItemId') as string | null | undefined;
-  const hasBeen = (item.get('discussed') as boolean | undefined) ?? false;
 
   doc.transact(() => {
     if (current === itemId) {
       meta.set('currentlyDiscussedItemId', null);
       meta.set('discussionStartedAt', null);
       item.set('discussed', true);
-    } else if (hasBeen) {
-      item.set('discussed', false);
-    } else {
-      if (current) {
-        const prev = items.get(current);
-        if (prev) prev.set('discussed', true);
-      }
-      meta.set('currentlyDiscussedItemId', itemId);
-      meta.set('discussionStartedAt', Date.now());
-      item.set('discussed', false);
+      return;
     }
+    if (current) {
+      const prev = items.get(current);
+      if (prev) prev.set('discussed', true);
+    }
+    meta.set('currentlyDiscussedItemId', itemId);
+    meta.set('discussionStartedAt', Date.now());
+    item.set('discussed', false);
   });
 }
 

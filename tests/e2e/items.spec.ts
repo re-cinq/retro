@@ -50,7 +50,7 @@ test('I4, I5: a user can toggle an upvote and the count reflects', async ({
   await expect(col.getByTestId('vote-count')).toHaveText('0');
 });
 
-test('I6: clicking an item cycles it through being-discussed → has-been-discussed → plain', async ({
+test('I6, I14: clicking an item cycles it through discussion states', async ({
   context,
   board,
 }) => {
@@ -65,8 +65,45 @@ test('I6: clicking an item cycles it through being-discussed → has-been-discus
   await expect(item).toHaveAttribute('data-discuss-state', 'active');
   await item.locator('.item-text').click();
   await expect(item).toHaveAttribute('data-discuss-state', 'done');
+  // I14: a done item re-clicked goes straight back to active, not to none.
   await item.locator('.item-text').click();
-  await expect(item).toHaveAttribute('data-discuss-state', 'none');
+  await expect(item).toHaveAttribute('data-discuss-state', 'active');
+});
+
+test('I14: reactivating a done item restarts its countdown and pushes the previously-active item to done', async ({
+  context,
+  board,
+}) => {
+  const page = await openBoard(context, board);
+  const t0 = new Date('2026-04-23T10:00:00Z');
+  await context.clock.install({ time: t0 });
+  await context.clock.pauseAt(t0);
+
+  await page.getByTestId('add-input-happy').fill('First');
+  await page.getByTestId('add-button-happy').click();
+  await page.getByTestId('add-input-happy').fill('Second');
+  await page.getByTestId('add-button-happy').click();
+  const col = page.getByTestId('items-happy');
+  const first = col.locator('li.item').filter({ hasText: 'First' });
+  const second = col.locator('li.item').filter({ hasText: 'Second' });
+
+  // First: none → active → done.
+  await first.locator('.item-text').click();
+  await first.locator('.item-text').click();
+  await expect(first).toHaveAttribute('data-discuss-state', 'done');
+
+  // Spend a minute of wall time, then start a discussion on Second to exercise
+  // the "previously-active" path below.
+  await context.clock.fastForward(60_000);
+  await second.locator('.item-text').click();
+  await expect(second.getByTestId('discussion-timer')).toHaveText('5:00');
+
+  // Re-click First (done) — it should become active with a fresh timer, and
+  // Second should roll forward to done.
+  await first.locator('.item-text').click();
+  await expect(first).toHaveAttribute('data-discuss-state', 'active');
+  await expect(second).toHaveAttribute('data-discuss-state', 'done');
+  await expect(first.getByTestId('discussion-timer')).toHaveText('5:00');
 });
 
 test('I7: starting a new discussion rolls the previous one forward to has-been-discussed', async ({
