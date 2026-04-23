@@ -1,4 +1,4 @@
-import { test, expect, openBoard } from './fixtures';
+import { test, expect, freshBoard, openBoard } from './fixtures';
 
 test('I1: a user can add new items to every column', async ({ context, board }) => {
   const page = await openBoard(context, board);
@@ -138,6 +138,118 @@ test('I8: the Sort button reorders each column by upvote count, highest first', 
   // Highest-voted item leads each column; equal-vote items keep their prior relative order.
   await expect(happy.locator('li.item')).toHaveText([/H-three/, /H-one/, /H-two/]);
   await expect(sad.locator('li.item')).toHaveText([/S-two/, /S-one/]);
+});
+
+test('I9: a 5-minute countdown appears when an item becomes the one being discussed', async ({
+  context,
+  board,
+}) => {
+  const page = await openBoard(context, board);
+  // Install and pause the clock after boot — the board's providers rely on
+  // real timers during startup.
+  const t0 = new Date('2026-04-23T10:00:00Z');
+  await context.clock.install({ time: t0 });
+  await context.clock.pauseAt(t0);
+  await page.getByTestId('add-input-happy').fill('Topic');
+  await page.getByTestId('add-button-happy').click();
+  const col = page.getByTestId('items-happy');
+  const item = col.locator('li.item').filter({ hasText: 'Topic' });
+
+  await expect(item.getByTestId('discussion-timer')).toHaveCount(0);
+  await item.locator('.item-text').click();
+  await expect(item.getByTestId('discussion-timer')).toHaveText('5:00');
+  await context.clock.fastForward(60_000);
+  await expect(item.getByTestId('discussion-timer')).toHaveText('4:00');
+});
+
+test('I10: the countdown stops when the discussion marker is cleared or moved', async ({
+  context,
+  board,
+}) => {
+  const page = await openBoard(context, board);
+  const t0 = new Date('2026-04-23T10:00:00Z');
+  await context.clock.install({ time: t0 });
+  await context.clock.pauseAt(t0);
+  await page.getByTestId('add-input-happy').fill('First');
+  await page.getByTestId('add-button-happy').click();
+  await page.getByTestId('add-input-happy').fill('Second');
+  await page.getByTestId('add-button-happy').click();
+  const col = page.getByTestId('items-happy');
+  const first = col.locator('li.item').filter({ hasText: 'First' });
+  const second = col.locator('li.item').filter({ hasText: 'Second' });
+
+  // Marker moves from First to Second: timer follows, First no longer shows one.
+  await first.locator('.item-text').click();
+  await expect(first.getByTestId('discussion-timer')).toBeVisible();
+  await second.locator('.item-text').click();
+  await expect(first.getByTestId('discussion-timer')).toHaveCount(0);
+  await expect(second.getByTestId('discussion-timer')).toBeVisible();
+
+  // Cycling Second past active (to done) clears the timer entirely.
+  await second.locator('.item-text').click();
+  await expect(second).toHaveAttribute('data-discuss-state', 'done');
+  await expect(second.getByTestId('discussion-timer')).toHaveCount(0);
+});
+
+test('I11: the countdown is consistent across users on the same board', async ({ browser }) => {
+  const board = freshBoard();
+  const ctx1 = await browser.newContext();
+  const ctx2 = await browser.newContext();
+  const t0 = new Date('2026-04-23T10:00:00Z');
+
+  try {
+    const page1 = await openBoard(ctx1, board);
+    const page2 = await openBoard(ctx2, board);
+    await ctx1.clock.install({ time: t0 });
+    await ctx2.clock.install({ time: t0 });
+    await ctx1.clock.pauseAt(t0);
+    await ctx2.clock.pauseAt(t0);
+
+    await page1.getByTestId('add-input-happy').fill('Shared');
+    await page1.getByTestId('add-button-happy').click();
+    const col2 = page2.getByTestId('items-happy');
+    await expect(col2.getByText('Shared', { exact: true })).toBeVisible({ timeout: 10_000 });
+
+    const item1 = page1.getByTestId('items-happy').locator('li.item').filter({ hasText: 'Shared' });
+    const item2 = col2.locator('li.item').filter({ hasText: 'Shared' });
+
+    await item1.locator('.item-text').click();
+
+    // Both pages compute the remainder locally from the shared start timestamp,
+    // so they should agree to within a second even as the clocks tick forward.
+    await expect(item2.getByTestId('discussion-timer')).toHaveText('5:00', { timeout: 10_000 });
+    await expect(item1.getByTestId('discussion-timer')).toHaveText('5:00');
+
+    await Promise.all([ctx1.clock.fastForward(90_000), ctx2.clock.fastForward(90_000)]);
+    await expect(item1.getByTestId('discussion-timer')).toHaveText('3:30');
+    await expect(item2.getByTestId('discussion-timer')).toHaveText('3:30');
+  } finally {
+    await ctx1.close();
+    await ctx2.close();
+  }
+});
+
+test('I12: the countdown parks at 0:00 and leaves the discussion marker in place', async ({
+  context,
+  board,
+}) => {
+  const page = await openBoard(context, board);
+  const t0 = new Date('2026-04-23T10:00:00Z');
+  await context.clock.install({ time: t0 });
+  await context.clock.pauseAt(t0);
+  await page.getByTestId('add-input-happy').fill('Timeboxed');
+  await page.getByTestId('add-button-happy').click();
+  const item = page
+    .getByTestId('items-happy')
+    .locator('li.item')
+    .filter({ hasText: 'Timeboxed' });
+
+  await item.locator('.item-text').click();
+  await expect(item.getByTestId('discussion-timer')).toHaveText('5:00');
+
+  await context.clock.fastForward(6 * 60_000);
+  await expect(item.getByTestId('discussion-timer')).toHaveText('0:00');
+  await expect(item).toHaveAttribute('data-discuss-state', 'active');
 });
 
 test('I3: a user can delete an existing item', async ({ context, board }) => {

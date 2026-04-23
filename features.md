@@ -18,6 +18,10 @@ I5: Each item shows its total vote count, visible to all users of the board.
 I6: A user can click an item to mark it as currently being discussed, and clicking the same item again clears the marker.
 I7: At most one item is marked as currently being discussed at a time; clicking another item while one is marked moves the marker to the newly-clicked item and clears it from the previous one.
 I8: A user can click a Sort button at the top of the board to reorder every column's items by upvote count, highest first.
+I9: When an item becomes the one currently being discussed, a 5-minute countdown timer starts on that item and is visible to all users on the board.
+I10: When an item stops being the one currently being discussed (cleared, or the marker moves to another item), its countdown stops and is no longer shown.
+I11: The countdown's remaining time is consistent across users to within a few seconds, including for users who join mid-discussion or reload the page.
+I12: When the countdown reaches zero, it stays at zero and the item remains marked as being discussed; nothing changes until a user clicks to clear or move the discussion marker.
 
 ## Sync
 

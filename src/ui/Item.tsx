@@ -1,12 +1,44 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type * as Y from 'yjs';
-import { cycleDiscuss, deleteItem, getItemYText, ItemView, toggleVote } from '../crdt/items';
+import {
+  cycleDiscuss,
+  deleteItem,
+  DISCUSSION_DURATION_MS,
+  getItemYText,
+  ItemView,
+  toggleVote,
+} from '../crdt/items';
 import { useYTextInput } from '../hooks/useYTextInput';
 
 function discussState(item: ItemView): 'active' | 'done' | 'none' {
   if (item.isBeingDiscussed) return 'active';
   if (item.hasBeenDiscussed) return 'done';
   return 'none';
+}
+
+function formatRemaining(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function DiscussionTimer({ startedAt }: { startedAt: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const remaining = DISCUSSION_DURATION_MS - (now - startedAt);
+  return (
+    <span
+      className="item-timer"
+      data-testid="discussion-timer"
+      aria-label="Discussion time remaining"
+    >
+      {formatRemaining(remaining)}
+    </span>
+  );
 }
 
 export function Item({
@@ -78,6 +110,9 @@ export function Item({
           </button>
           <span className="item-text">{item.text}</span>
           <div className="item-actions">
+            {item.isBeingDiscussed && item.discussionStartedAt !== undefined && (
+              <DiscussionTimer startedAt={item.discussionStartedAt} />
+            )}
             <button
               type="button"
               className="item-button"

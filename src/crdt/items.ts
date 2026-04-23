@@ -14,6 +14,7 @@ export type ItemView = {
   votedByMe: boolean;
   isBeingDiscussed: boolean;
   hasBeenDiscussed: boolean;
+  discussionStartedAt?: number;
 };
 
 // plain → being-discussed → has-been-discussed → plain. Only one item can be
@@ -31,6 +32,7 @@ export function cycleDiscuss(doc: Y.Doc, itemId: string): void {
   doc.transact(() => {
     if (current === itemId) {
       meta.set('currentlyDiscussedItemId', null);
+      meta.set('discussionStartedAt', null);
       item.set('discussed', true);
     } else if (hasBeen) {
       item.set('discussed', false);
@@ -40,10 +42,13 @@ export function cycleDiscuss(doc: Y.Doc, itemId: string): void {
         if (prev) prev.set('discussed', true);
       }
       meta.set('currentlyDiscussedItemId', itemId);
+      meta.set('discussionStartedAt', Date.now());
       item.set('discussed', false);
     }
   });
 }
+
+export const DISCUSSION_DURATION_MS = 5 * 60 * 1000;
 
 export function addItem(doc: Y.Doc, { column, text }: { column: Column; text: string }): string {
   const items = getItems(doc);
@@ -169,6 +174,7 @@ export function readAllItems(doc: Y.Doc, userId: string): ItemView[] {
   const items = getItems(doc);
   const meta = getMeta(doc);
   const discussingId = meta.get('currentlyDiscussedItemId') as string | null | undefined;
+  const discussionStartedAt = meta.get('discussionStartedAt') as number | null | undefined;
   const out: ItemView[] = [];
   items.forEach((v, id) => {
     const text = v.get('text') as Y.Text | undefined;
@@ -185,6 +191,7 @@ export function readAllItems(doc: Y.Doc, userId: string): ItemView[] {
       votedByMe: votes ? votes.has(userId) : false,
       isBeingDiscussed,
       hasBeenDiscussed: !isBeingDiscussed && ((v.get('discussed') as boolean | undefined) ?? false),
+      discussionStartedAt: isBeingDiscussed && typeof discussionStartedAt === 'number' ? discussionStartedAt : undefined,
     });
   });
   return out.sort(compareItems);
@@ -194,6 +201,7 @@ export function readItems(doc: Y.Doc, userId: string): ItemView[] {
   const items = getItems(doc);
   const meta = getMeta(doc);
   const discussingId = meta.get('currentlyDiscussedItemId') as string | null | undefined;
+  const discussionStartedAt = meta.get('discussionStartedAt') as number | null | undefined;
   const activeRetroId = currentRetroId(doc);
   const out: ItemView[] = [];
   items.forEach((v, id) => {
@@ -215,6 +223,7 @@ export function readItems(doc: Y.Doc, userId: string): ItemView[] {
       votedByMe: votes ? votes.has(userId) : false,
       isBeingDiscussed,
       hasBeenDiscussed: !isBeingDiscussed && ((v.get('discussed') as boolean | undefined) ?? false),
+      discussionStartedAt: isBeingDiscussed && typeof discussionStartedAt === 'number' ? discussionStartedAt : undefined,
     });
   });
   return out.sort(compareItems);
