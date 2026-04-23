@@ -78,7 +78,7 @@ test('R3: items from previous retros can be viewed in the archive', async ({
   ).toHaveCount(0);
 
   // Open the archive drawer and verify old items appear there.
-  await page.getByRole('button', { name: 'Archived retros' }).click();
+  await page.getByRole('button', { name: 'Archived', exact: true }).click();
   const drawer = page.getByTestId('archive-drawer');
   await expect(drawer.getByText('Item to archive', { exact: true })).toBeVisible();
   await expect(drawer.getByText('Another archived item', { exact: true })).toBeVisible();

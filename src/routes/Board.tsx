@@ -140,7 +140,7 @@ export function Board() {
                 onClick={() => setArchiveOpen((v) => !v)}
                 aria-expanded={archiveOpen}
               >
-                {archiveOpen ? 'Back to board' : 'Archived retros'}
+                {archiveOpen ? 'Back to board' : 'Archived'}
               </button>
               <button
                 type="button"
