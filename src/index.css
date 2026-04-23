@@ -308,7 +308,7 @@ button {
 }
 
 .item {
-  background: var(--col-card);
+  background-color: var(--col-card);
   color: var(--col-text);
   border-radius: 8px;
   padding: 0.5rem 0.65rem;
@@ -318,6 +318,7 @@ button {
 .item[data-discuss-state='active'] {
   outline: 3px solid #ffffff;
   outline-offset: -2px;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.28));
 }
 
 .item[data-discuss-state='done'] {
