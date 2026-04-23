@@ -50,7 +50,7 @@ test('I4, I5: a user can toggle an upvote and the count reflects', async ({
   await expect(col.getByTestId('vote-count')).toHaveText('0');
 });
 
-test('I6: clicking an already-discussed item clears the marker', async ({
+test('I6: clicking an item cycles it through being-discussed → has-been-discussed → plain', async ({
   context,
   board,
 }) => {
@@ -60,14 +60,19 @@ test('I6: clicking an already-discussed item clears the marker', async ({
   const col = page.getByTestId('items-happy');
   const item = col.locator('li.item').filter({ hasText: 'Topic' });
 
-  await expect(item).toHaveAttribute('data-discussed', 'false');
-  await item.getByRole('button', { name: 'Discuss' }).click();
-  await expect(item).toHaveAttribute('data-discussed', 'true');
-  await item.getByRole('button', { name: 'Stop discussing' }).click();
-  await expect(item).toHaveAttribute('data-discussed', 'false');
+  await expect(item).toHaveAttribute('data-discuss-state', 'none');
+  await item.locator('.item-text').click();
+  await expect(item).toHaveAttribute('data-discuss-state', 'active');
+  await item.locator('.item-text').click();
+  await expect(item).toHaveAttribute('data-discuss-state', 'done');
+  await item.locator('.item-text').click();
+  await expect(item).toHaveAttribute('data-discuss-state', 'none');
 });
 
-test('I7: the discuss marker moves to a newly-clicked item', async ({ context, board }) => {
+test('I7: starting a new discussion rolls the previous one forward to has-been-discussed', async ({
+  context,
+  board,
+}) => {
   const page = await openBoard(context, board);
   await page.getByTestId('add-input-happy').fill('First');
   await page.getByTestId('add-button-happy').click();
@@ -78,13 +83,28 @@ test('I7: the discuss marker moves to a newly-clicked item', async ({ context, b
   const first = col.locator('li.item').filter({ hasText: 'First' });
   const second = col.locator('li.item').filter({ hasText: 'Second' });
 
-  await first.getByRole('button', { name: 'Discuss' }).click();
-  await expect(first).toHaveAttribute('data-discussed', 'true');
-  await expect(second).toHaveAttribute('data-discussed', 'false');
+  await first.locator('.item-text').click();
+  await expect(first).toHaveAttribute('data-discuss-state', 'active');
+  await expect(second).toHaveAttribute('data-discuss-state', 'none');
 
-  await second.getByRole('button', { name: 'Discuss' }).click();
-  await expect(first).toHaveAttribute('data-discussed', 'false');
-  await expect(second).toHaveAttribute('data-discussed', 'true');
+  await second.locator('.item-text').click();
+  await expect(first).toHaveAttribute('data-discuss-state', 'done');
+  await expect(second).toHaveAttribute('data-discuss-state', 'active');
+});
+
+test('I8: clicking an item button does not advance the discussion state', async ({
+  context,
+  board,
+}) => {
+  const page = await openBoard(context, board);
+  await page.getByTestId('add-input-happy').fill('Topic');
+  await page.getByTestId('add-button-happy').click();
+  const col = page.getByTestId('items-happy');
+  const item = col.locator('li.item').filter({ hasText: 'Topic' });
+
+  await expect(item).toHaveAttribute('data-discuss-state', 'none');
+  await item.getByRole('button', { name: 'Vote' }).click();
+  await expect(item).toHaveAttribute('data-discuss-state', 'none');
 });
 
 test('I3: a user can delete an existing item', async ({ context, board }) => {

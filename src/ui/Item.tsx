@@ -1,7 +1,13 @@
 import { useMemo, useState } from 'react';
 import type * as Y from 'yjs';
-import { deleteItem, getItemYText, ItemView, toggleDiscuss, toggleVote } from '../crdt/items';
+import { cycleDiscuss, deleteItem, getItemYText, ItemView, toggleVote } from '../crdt/items';
 import { useYTextInput } from '../hooks/useYTextInput';
+
+function discussState(item: ItemView): 'active' | 'done' | 'none' {
+  if (item.isBeingDiscussed) return 'active';
+  if (item.hasBeenDiscussed) return 'done';
+  return 'none';
+}
 
 export function Item({
   doc,
@@ -20,7 +26,7 @@ export function Item({
     <li
       className="item"
       data-item-id={item.id}
-      data-discussed={item.isDiscussed ? 'true' : 'false'}
+      data-discuss-state={discussState(item)}
     >
       {editing ? (
         <form
@@ -45,7 +51,13 @@ export function Item({
           </button>
         </form>
       ) : (
-        <div className="item-view">
+        <div
+          className="item-view"
+          onClick={(e) => {
+            if ((e.target as Element).closest('button')) return;
+            cycleDiscuss(doc, item.id);
+          }}
+        >
           <button
             type="button"
             className="item-vote"
@@ -66,14 +78,6 @@ export function Item({
           </button>
           <span className="item-text">{item.text}</span>
           <div className="item-actions">
-            <button
-              type="button"
-              className="item-button"
-              aria-label={item.isDiscussed ? 'Stop discussing' : 'Discuss'}
-              onClick={() => toggleDiscuss(doc, item.id)}
-            >
-              {item.isDiscussed ? 'Discussing' : 'Discuss'}
-            </button>
             <button
               type="button"
               className="item-button"

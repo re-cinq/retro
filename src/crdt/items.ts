@@ -12,13 +12,37 @@ export type ItemView = {
   retroId: string;
   voteCount: number;
   votedByMe: boolean;
-  isDiscussed: boolean;
+  isBeingDiscussed: boolean;
+  hasBeenDiscussed: boolean;
 };
 
-export function toggleDiscuss(doc: Y.Doc, itemId: string): void {
+// plain → being-discussed → has-been-discussed → plain. Only one item can be
+// being-discussed at a time; if a plain item is clicked while another is being
+// discussed, that other item rolls forward to has-been-discussed so the
+// progress isn't lost.
+export function cycleDiscuss(doc: Y.Doc, itemId: string): void {
+  const items = getItems(doc);
+  const item = items.get(itemId);
+  if (!item) return;
   const meta = getMeta(doc);
   const current = meta.get('currentlyDiscussedItemId') as string | null | undefined;
-  meta.set('currentlyDiscussedItemId', current === itemId ? null : itemId);
+  const hasBeen = (item.get('discussed') as boolean | undefined) ?? false;
+
+  doc.transact(() => {
+    if (current === itemId) {
+      meta.set('currentlyDiscussedItemId', null);
+      item.set('discussed', true);
+    } else if (hasBeen) {
+      item.set('discussed', false);
+    } else {
+      if (current) {
+        const prev = items.get(current);
+        if (prev) prev.set('discussed', true);
+      }
+      meta.set('currentlyDiscussedItemId', itemId);
+      item.set('discussed', false);
+    }
+  });
 }
 
 export function addItem(doc: Y.Doc, { column, text }: { column: Column; text: string }): string {
@@ -114,6 +138,7 @@ export function readAllItems(doc: Y.Doc, userId: string): ItemView[] {
   items.forEach((v, id) => {
     const text = v.get('text') as Y.Text | undefined;
     const votes = v.get('votes') as Y.Map<boolean> | undefined;
+    const isBeingDiscussed = discussingId === id;
     out.push({
       id,
       column: v.get('column') as Column,
@@ -123,7 +148,8 @@ export function readAllItems(doc: Y.Doc, userId: string): ItemView[] {
       retroId: (v.get('retroId') as string | undefined) ?? '',
       voteCount: votes ? votes.size : 0,
       votedByMe: votes ? votes.has(userId) : false,
-      isDiscussed: discussingId === id,
+      isBeingDiscussed,
+      hasBeenDiscussed: !isBeingDiscussed && ((v.get('discussed') as boolean | undefined) ?? false),
     });
   });
   return out.sort(compareItems);
@@ -142,6 +168,7 @@ export function readItems(doc: Y.Doc, userId: string): ItemView[] {
     if (activeRetroId !== undefined && retroId !== activeRetroId) return;
     const text = v.get('text') as Y.Text | undefined;
     const votes = v.get('votes') as Y.Map<boolean> | undefined;
+    const isBeingDiscussed = discussingId === id;
     out.push({
       id,
       column: v.get('column') as Column,
@@ -151,7 +178,8 @@ export function readItems(doc: Y.Doc, userId: string): ItemView[] {
       retroId: (v.get('retroId') as string | undefined) ?? '',
       voteCount: votes ? votes.size : 0,
       votedByMe: votes ? votes.has(userId) : false,
-      isDiscussed: discussingId === id,
+      isBeingDiscussed,
+      hasBeenDiscussed: !isBeingDiscussed && ((v.get('discussed') as boolean | undefined) ?? false),
     });
   });
   return out.sort(compareItems);
