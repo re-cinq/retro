@@ -25,7 +25,12 @@ export default defineConfig({
   webServer: {
     command: 'npm run dev',
     url: 'http://127.0.0.1:5173',
-    reuseExistingServer: !process.env.CI,
+    // Never reuse an existing dev server. We inject test-only env
+    // (VITE_SIGNALING_URL, VITE_CANARY_TIMEOUT_MS) that gets baked into the
+    // vite bundle at startup — reusing a server from a prior run leaves that
+    // env live after the paired signaling server is already torn down, which
+    // silently breaks manual browsing until you restart vite.
+    reuseExistingServer: false,
     timeout: 30_000,
     env: {
       VITE_SIGNALING_URL: SIGNALING_URL,
