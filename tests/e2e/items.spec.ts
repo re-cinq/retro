@@ -92,7 +92,7 @@ test('I7: starting a new discussion rolls the previous one forward to has-been-d
   await expect(second).toHaveAttribute('data-discuss-state', 'active');
 });
 
-test('I8: clicking an item button does not advance the discussion state', async ({
+test('I6, I7: clicking an item button does not advance the discussion state', async ({
   context,
   board,
 }) => {
@@ -105,6 +105,39 @@ test('I8: clicking an item button does not advance the discussion state', async 
   await expect(item).toHaveAttribute('data-discuss-state', 'none');
   await item.getByRole('button', { name: 'Vote' }).click();
   await expect(item).toHaveAttribute('data-discuss-state', 'none');
+});
+
+test('I8: the Sort button reorders each column by upvote count, highest first', async ({
+  context,
+  board,
+}) => {
+  const page = await openBoard(context, board);
+
+  for (const text of ['H-one', 'H-two', 'H-three']) {
+    await page.getByTestId('add-input-happy').fill(text);
+    await page.getByTestId('add-button-happy').click();
+  }
+  for (const text of ['S-one', 'S-two']) {
+    await page.getByTestId('add-input-sad').fill(text);
+    await page.getByTestId('add-button-sad').click();
+  }
+
+  const happy = page.getByTestId('items-happy');
+  const sad = page.getByTestId('items-sad');
+
+  // Vote once per targeted item. Single user can only vote once per item, so we
+  // differentiate counts by which items receive a vote at all.
+  await happy.locator('li.item').filter({ hasText: 'H-three' }).getByRole('button', { name: 'Vote' }).click();
+  await sad.locator('li.item').filter({ hasText: 'S-two' }).getByRole('button', { name: 'Vote' }).click();
+
+  await expect(happy.locator('li.item')).toHaveText([/H-one/, /H-two/, /H-three/]);
+  await expect(sad.locator('li.item')).toHaveText([/S-one/, /S-two/]);
+
+  await page.getByRole('button', { name: 'Sort by votes' }).click();
+
+  // Highest-voted item leads each column; equal-vote items keep their prior relative order.
+  await expect(happy.locator('li.item')).toHaveText([/H-three/, /H-one/, /H-two/]);
+  await expect(sad.locator('li.item')).toHaveText([/S-two/, /S-one/]);
 });
 
 test('I3: a user can delete an existing item', async ({ context, board }) => {

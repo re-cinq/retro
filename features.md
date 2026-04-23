@@ -17,6 +17,7 @@ I4: A user can upvote an existing item, and can remove their upvote.
 I5: Each item shows its total vote count, visible to all users of the board.
 I6: A user can click an item to mark it as currently being discussed, and clicking the same item again clears the marker.
 I7: At most one item is marked as currently being discussed at a time; clicking another item while one is marked moves the marker to the newly-clicked item and clears it from the previous one.
+I8: A user can click a Sort button at the top of the board to reorder every column's items by upvote count, highest first.
 
 ## Sync
 

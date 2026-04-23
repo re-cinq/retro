@@ -7,6 +7,7 @@ import {
   exposeTestHooks,
   openSession,
 } from '../board/session';
+import { sortByVotes } from '../crdt/items';
 import { endRetro } from '../crdt/retros';
 import { getOrCreateUserId } from '../identity';
 import { ArchiveDrawer } from '../ui/ArchiveDrawer';
@@ -121,6 +122,13 @@ export function Board() {
                 <ViewerCount awareness={state.session.webrtc.awareness} />
                 <span className="viewer-count-label"> online</span>
               </span>
+              <button
+                type="button"
+                className="header-button"
+                onClick={() => sortByVotes(state.session.doc)}
+              >
+                Sort by votes
+              </button>
               <button
                 type="button"
                 className="header-button"

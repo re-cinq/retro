@@ -1,5 +1,5 @@
 import * as Y from 'yjs';
-import { generateKeyBetween } from 'fractional-indexing';
+import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
 import { Column, getItems, getMeta } from './doc';
 import { currentRetroId, ensureCurrentRetroId } from './retros';
 
@@ -117,6 +117,41 @@ export function applyStringDiffToYText(yText: Y.Text, newValue: string): void {
 
 export function deleteItem(doc: Y.Doc, itemId: string): void {
   getItems(doc).delete(itemId);
+}
+
+// Rewrites `order` on every item in the current retro so columns are sorted by
+// vote count descending. Ties fall back to existing order, keeping equal-vote
+// items stable. Items from previous retros are untouched.
+export function sortByVotes(doc: Y.Doc): void {
+  const items = getItems(doc);
+  const activeRetroId = currentRetroId(doc);
+  const byColumn = new Map<
+    Column,
+    Array<{ item: Y.Map<unknown>; voteCount: number; order: string }>
+  >();
+  items.forEach((v) => {
+    const retroId = v.get('retroId') as string | undefined;
+    if (activeRetroId !== undefined && retroId !== activeRetroId) return;
+    const column = v.get('column') as Column;
+    const votes = v.get('votes') as Y.Map<boolean> | undefined;
+    const order = v.get('order') as string;
+    const arr = byColumn.get(column) ?? [];
+    arr.push({ item: v, voteCount: votes ? votes.size : 0, order });
+    byColumn.set(column, arr);
+  });
+
+  doc.transact(() => {
+    byColumn.forEach((entries) => {
+      entries.sort((a, b) => {
+        if (a.voteCount !== b.voteCount) return b.voteCount - a.voteCount;
+        return a.order < b.order ? -1 : 1;
+      });
+      const newOrders = generateNKeysBetween(null, null, entries.length);
+      entries.forEach((entry, i) => {
+        entry.item.set('order', newOrders[i]);
+      });
+    });
+  });
 }
 
 export function toggleVote(doc: Y.Doc, itemId: string, userId: string): void {
