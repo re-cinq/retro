@@ -59,10 +59,10 @@ export function BackupControls({ session }: { session: BoardSession }) {
   return (
     <span className="backup-controls">
       <button type="button" onClick={onExport} className="backup-button">
-        Export backup
+        Export
       </button>
       <button type="button" onClick={onImportClick} className="backup-button">
-        Import backup
+        Import
       </button>
       <input
         ref={fileInputRef}

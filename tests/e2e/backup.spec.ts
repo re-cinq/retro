@@ -6,7 +6,7 @@ import { test, expect, freshBoard, openBoard } from './fixtures';
 type ExportResult = { filename: string; bytes: number[] };
 
 async function exportToTempFile(page: import('@playwright/test').Page): Promise<string> {
-  await page.getByRole('button', { name: 'Export backup' }).click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const result = (await page.evaluate(() =>
     (
       window as unknown as { __retroExport: () => Promise<ExportResult> }

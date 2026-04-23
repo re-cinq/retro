@@ -133,7 +133,7 @@ test('I8: the Sort button reorders each column by upvote count, highest first', 
   await expect(happy.locator('li.item')).toHaveText([/H-one/, /H-two/, /H-three/]);
   await expect(sad.locator('li.item')).toHaveText([/S-one/, /S-two/]);
 
-  await page.getByRole('button', { name: 'Sort by votes' }).click();
+  await page.getByRole('button', { name: 'Sort', exact: true }).click();
 
   // Highest-voted item leads each column; equal-vote items keep their prior relative order.
   await expect(happy.locator('li.item')).toHaveText([/H-three/, /H-one/, /H-two/]);

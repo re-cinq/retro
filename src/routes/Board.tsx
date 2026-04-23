@@ -127,7 +127,7 @@ export function Board() {
                 className="header-button"
                 onClick={() => sortByVotes(state.session.doc)}
               >
-                Sort by votes
+                Sort
               </button>
               <button
                 type="button"
@@ -142,7 +142,7 @@ export function Board() {
                 className="header-button"
                 onClick={() => endRetro(state.session.doc)}
               >
-                End retro
+                End
               </button>
               <BackupControls session={state.session} />
             </>

@@ -12,7 +12,7 @@ test('R1, R2: ending a retro archives the items and clears the board', async ({
     page.getByTestId('items-happy').getByText('First-retro item', { exact: true }),
   ).toBeVisible();
 
-  await page.getByRole('button', { name: 'End retro' }).click();
+  await page.getByRole('button', { name: 'End', exact: true }).click();
 
   // R1: an archive entry was created for the old retro.
   const archiveCount = await page.evaluate(() => {
@@ -53,7 +53,7 @@ test('R3: items from previous retros can be viewed in the archive', async ({
   await page.getByTestId('add-input-sad').fill('Another archived item');
   await page.getByTestId('add-button-sad').click();
 
-  await page.getByRole('button', { name: 'End retro' }).click();
+  await page.getByRole('button', { name: 'End', exact: true }).click();
 
   // Active board should be empty now.
   await expect(
