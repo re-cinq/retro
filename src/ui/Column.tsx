@@ -56,8 +56,12 @@ export function Column({
             onChange={(e) => setText(e.target.value)}
             placeholder={prompt ?? 'Add a card…'}
           />
-          <button type="submit" data-testid={`add-button-${id}`}>
-            Add
+          <button
+            type="submit"
+            data-testid={`add-button-${id}`}
+            aria-label={`Add item to ${label}`}
+          >
+            +
           </button>
         </form>
         <ul className="items" data-testid={`items-${id}`}>

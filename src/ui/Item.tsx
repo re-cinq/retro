@@ -127,7 +127,7 @@ export function Item({
               aria-label="Edit item"
               onClick={() => setEditing(true)}
             >
-              Edit
+              <span aria-hidden="true">✏️</span>
             </button>
             <button
               type="button"
@@ -135,7 +135,7 @@ export function Item({
               aria-label="Delete item"
               onClick={() => deleteItem(doc, item.id)}
             >
-              Delete
+              <span aria-hidden="true">✕</span>
             </button>
           </div>
         </div>
