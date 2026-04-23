@@ -13,6 +13,7 @@ import { getOrCreateUserId } from '../identity';
 import { ArchiveDrawer } from '../ui/ArchiveDrawer';
 import { BackupControls } from '../ui/BackupControls';
 import { Column } from '../ui/Column';
+import { Confetti } from '../ui/Confetti';
 import { ConnectionStatus } from '../ui/ConnectionStatus';
 import { PasswordPrompt } from '../ui/PasswordPrompt';
 import { ViewerCount } from '../ui/ViewerCount';
@@ -48,6 +49,7 @@ export function Board() {
   const safeSlug = slug ?? 'unknown';
   const [state, setState] = useState<UiState>({ kind: 'prompting' });
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [confettiNonce, setConfettiNonce] = useState<number | null>(null);
   const userId = useMemo(() => getOrCreateUserId(safeSlug), [safeSlug]);
   const sessionRef = useRef<BoardSession | null>(null);
 
@@ -107,6 +109,9 @@ export function Board() {
 
   return (
     <div className="board">
+      {confettiNonce !== null && (
+        <Confetti key={confettiNonce} onDone={() => setConfettiNonce(null)} />
+      )}
       <header className="board-header">
         <div className="board-header-brand">
           <h1>Retro</h1>
@@ -140,7 +145,10 @@ export function Board() {
               <button
                 type="button"
                 className="header-button"
-                onClick={() => endRetro(state.session.doc)}
+                onClick={() => {
+                  setConfettiNonce(Date.now());
+                  endRetro(state.session.doc);
+                }}
               >
                 End
               </button>

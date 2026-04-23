@@ -47,3 +47,4 @@ B3: Importing a backup with the wrong secret fails with a clear error and leaves
 R1: A user can end the current retro, archiving its items.
 R2: After ending a retro, the board is empty and ready for new items.
 R3: A user can view items from previous retros.
+R4: When a user clicks End, a brief celebration animation plays for that user.

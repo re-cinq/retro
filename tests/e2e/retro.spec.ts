@@ -42,6 +42,23 @@ test('R1, R2: ending a retro archives the items and clears the board', async ({
   ).toBeVisible();
 });
 
+test('R4: clicking End plays a celebration animation', async ({ context, board }) => {
+  const page = await openBoard(context, board);
+
+  await expect(page.getByTestId('confetti')).toHaveCount(0);
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+
+  const overlay = page.getByTestId('confetti');
+  await expect(overlay).toBeVisible();
+  // The overlay renders many falling pieces — confirm the whole burst, not
+  // just the wrapper, actually mounted.
+  await expect(overlay.locator('.confetti-piece')).toHaveCount(140);
+
+  // The overlay must also unmount itself so repeat presses retrigger cleanly
+  // and the DOM doesn't keep accumulating dead nodes.
+  await expect(overlay).toHaveCount(0, { timeout: 10_000 });
+});
+
 test('R3: items from previous retros can be viewed in the archive', async ({
   context,
   board,
