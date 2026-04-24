@@ -67,18 +67,6 @@ export function addItem(doc: Y.Doc, { column, text }: { column: Column; text: st
   return itemId;
 }
 
-export function editItemText(doc: Y.Doc, itemId: string, text: string): void {
-  const items = getItems(doc);
-  const item = items.get(itemId);
-  if (!item) return;
-  const yText = item.get('text') as Y.Text | undefined;
-  if (!yText) return;
-  doc.transact(() => {
-    if (yText.length > 0) yText.delete(0, yText.length);
-    yText.insert(0, text);
-  });
-}
-
 export function getItemYText(doc: Y.Doc, itemId: string): Y.Text | null {
   const item = getItems(doc).get(itemId);
   if (!item) return null;

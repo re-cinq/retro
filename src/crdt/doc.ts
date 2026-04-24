@@ -2,10 +2,6 @@ import * as Y from 'yjs';
 
 export type Column = 'happy' | 'idea' | 'sad' | 'action';
 
-export function createDoc(): Y.Doc {
-  return new Y.Doc();
-}
-
 export const getItems = (doc: Y.Doc): Y.Map<Y.Map<unknown>> =>
   doc.getMap('items') as Y.Map<Y.Map<unknown>>;
 

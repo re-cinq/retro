@@ -190,7 +190,7 @@ the same pinned version.
    First deploy creates the Worker, applies the `v1` DO migration, uploads the
    `dist/` assets, and attaches the custom-domain route. DNS propagates
    within a minute because the zone is already on the same account.
-4. **Smoke test:** open `https://retro.<your-org>.com/r/smoketest` in two
+4. **Smoke test:** open `https://retro.<your-org>.com/b/smoketest` in two
    browsers on two different networks (laptop on home wifi + phone on
    cellular is enough). Enter the same password. Confirm an item typed on one
    appears on the other within a second or two. Confirm the peer count in the

@@ -12,7 +12,7 @@ routes = [
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-# React Router owns client-side routes like /r/<slug>. The SPA fallback makes
+# React Router owns client-side routes like /b/<slug>. The SPA fallback makes
 # ASSETS return /index.html for anything that doesn't match a built file, so
 # deep links work without a Worker hop.
 not_found_handling = "single-page-application"

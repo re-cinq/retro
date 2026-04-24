@@ -5,7 +5,7 @@ import { addItem, readItems } from '../crdt/items';
 import { useY } from '../hooks/useY';
 import { Item } from './Item';
 
-export type ColumnVariant = 'main' | 'action';
+type ColumnVariant = 'main' | 'action';
 
 export function Column({
   doc,
