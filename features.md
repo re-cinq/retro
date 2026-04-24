@@ -48,3 +48,7 @@ R1: A user can end the current retro, archiving its items.
 R2: After ending a retro, the board is empty and ready for new items.
 R3: A user can view items from previous retros.
 R4: When a user clicks End, a brief celebration animation plays for that user.
+
+## Layout
+
+L1: On portrait-orientation viewports (such as phones held upright), the happy/idea/sad columns are stacked vertically rather than shown side-by-side.

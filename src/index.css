@@ -162,6 +162,15 @@ button {
   align-items: start;
 }
 
+/* Portrait viewports (phones held upright, narrow tablets) can't fit three
+ * columns side-by-side legibly; stack them instead. The action strip is
+ * already full-width so it naturally continues below. */
+@media (orientation: portrait) {
+  .columns-main {
+    grid-template-columns: 1fr;
+  }
+}
+
 .columns-action {
 }
 
