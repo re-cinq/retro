@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { Board } from './routes/Board';
+import { randomSlug } from './slug';
 
 export function App() {
   return (
@@ -8,8 +9,4 @@ export function App() {
       <Route path="*" element={<Navigate to={`/b/${randomSlug()}`} replace />} />
     </Routes>
   );
-}
-
-function randomSlug(): string {
-  return Math.random().toString(36).slice(2, 10);
 }
