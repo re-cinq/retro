@@ -93,12 +93,12 @@ export async function openSession(params: OpenParams): Promise<OpenResult> {
   if (outcome === 'canary') {
     const arrived = meta.get('canary');
     if (!(arrived instanceof Uint8Array)) {
-      destroy(webrtc, persistence, doc, presence);
+      shutdown({ webrtc, persistence, doc, presence });
       return { ok: false, reason: 'error', message: 'Canary arrived but was not a byte array.' };
     }
     const ok = await decryptCanary(key, arrived);
     if (!ok) {
-      destroy(webrtc, persistence, doc, presence);
+      shutdown({ webrtc, persistence, doc, presence });
       return { ok: false, reason: 'wrong-password', message: 'Wrong password for this board.' };
     }
     presence.setLocalCanaryStatus(true);
@@ -115,7 +115,7 @@ export async function openSession(params: OpenParams): Promise<OpenResult> {
       );
     }
     // Keep providers alive briefly so DevTools can still inspect live state.
-    setTimeout(() => destroy(webrtc, persistence, doc, presence), 30_000);
+    setTimeout(() => shutdown({ webrtc, persistence, doc, presence }), 30_000);
     return {
       ok: false,
       reason: outcome,
@@ -142,10 +142,7 @@ export async function openSession(params: OpenParams): Promise<OpenResult> {
 }
 
 export function closeSession(session: BoardSession): void {
-  session.presence.stop();
-  session.webrtc.destroy();
-  session.persistence.destroy();
-  session.doc.destroy();
+  shutdown(session);
 }
 
 function startWebrtc(
@@ -218,16 +215,13 @@ function raceForCanary(
   });
 }
 
-function destroy(
-  webrtc: WebrtcProvider,
-  persistence: IndexeddbPersistence,
-  doc: Y.Doc,
-  presence: PresenceProbe,
+function shutdown(
+  parts: Pick<BoardSession, 'webrtc' | 'persistence' | 'doc' | 'presence'>,
 ): void {
-  presence.stop();
-  webrtc.destroy();
-  persistence.destroy();
-  doc.destroy();
+  parts.presence.stop();
+  parts.webrtc.destroy();
+  parts.persistence.destroy();
+  parts.doc.destroy();
 }
 
 // Exposed even before openSession returns, so diagnostics work while the

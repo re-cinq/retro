@@ -1,5 +1,5 @@
 import type * as Y from 'yjs';
-import { readAllItems } from '../crdt/items';
+import { readItems } from '../crdt/items';
 import { readArchives } from '../crdt/retros';
 import { useY } from '../hooks/useY';
 
@@ -21,7 +21,7 @@ export function ArchiveDrawer({
 }) {
   const { archives, itemsByRetro } = useY(doc, () => {
     const list = readArchives(doc);
-    const all = readAllItems(doc, userId);
+    const all = readItems(doc, userId, { allRetros: true });
     const grouped = new Map<string, typeof all>();
     for (const item of all) {
       const bucket = grouped.get(item.retroId) ?? [];

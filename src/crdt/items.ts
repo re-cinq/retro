@@ -166,39 +166,18 @@ export function toggleVote(doc: Y.Doc, itemId: string, userId: string): void {
   });
 }
 
-export function readAllItems(doc: Y.Doc, userId: string): ItemView[] {
+// Default hides items from previous retros (the board view). Pass
+// { allRetros: true } for the archive view, which groups items by retroId.
+export function readItems(
+  doc: Y.Doc,
+  userId: string,
+  opts: { allRetros?: boolean } = {},
+): ItemView[] {
   const items = getItems(doc);
   const meta = getMeta(doc);
   const discussingId = meta.get('currentlyDiscussedItemId') as string | null | undefined;
   const discussionStartedAt = meta.get('discussionStartedAt') as number | null | undefined;
-  const out: ItemView[] = [];
-  items.forEach((v, id) => {
-    const text = v.get('text') as Y.Text | undefined;
-    const votes = v.get('votes') as Y.Map<boolean> | undefined;
-    const isBeingDiscussed = discussingId === id;
-    out.push({
-      id,
-      column: v.get('column') as Column,
-      order: v.get('order') as string,
-      text: text ? text.toString() : '',
-      createdAt: (v.get('createdAt') as number | undefined) ?? 0,
-      retroId: (v.get('retroId') as string | undefined) ?? '',
-      voteCount: votes ? votes.size : 0,
-      votedByMe: votes ? votes.has(userId) : false,
-      isBeingDiscussed,
-      hasBeenDiscussed: !isBeingDiscussed && ((v.get('discussed') as boolean | undefined) ?? false),
-      discussionStartedAt: isBeingDiscussed && typeof discussionStartedAt === 'number' ? discussionStartedAt : undefined,
-    });
-  });
-  return out.sort(compareItems);
-}
-
-export function readItems(doc: Y.Doc, userId: string): ItemView[] {
-  const items = getItems(doc);
-  const meta = getMeta(doc);
-  const discussingId = meta.get('currentlyDiscussedItemId') as string | null | undefined;
-  const discussionStartedAt = meta.get('discussionStartedAt') as number | null | undefined;
-  const activeRetroId = currentRetroId(doc);
+  const activeRetroId = opts.allRetros ? undefined : currentRetroId(doc);
   const out: ItemView[] = [];
   items.forEach((v, id) => {
     const retroId = v.get('retroId') as string | undefined;
@@ -214,12 +193,13 @@ export function readItems(doc: Y.Doc, userId: string): ItemView[] {
       order: v.get('order') as string,
       text: text ? text.toString() : '',
       createdAt: (v.get('createdAt') as number | undefined) ?? 0,
-      retroId: (v.get('retroId') as string | undefined) ?? '',
+      retroId: retroId ?? '',
       voteCount: votes ? votes.size : 0,
       votedByMe: votes ? votes.has(userId) : false,
       isBeingDiscussed,
       hasBeenDiscussed: !isBeingDiscussed && ((v.get('discussed') as boolean | undefined) ?? false),
-      discussionStartedAt: isBeingDiscussed && typeof discussionStartedAt === 'number' ? discussionStartedAt : undefined,
+      discussionStartedAt:
+        isBeingDiscussed && typeof discussionStartedAt === 'number' ? discussionStartedAt : undefined,
     });
   });
   return out.sort(compareItems);
