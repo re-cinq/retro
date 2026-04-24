@@ -106,3 +106,28 @@ test('B3: importing with the wrong secret fails and state is unchanged', async (
     await ctx2.close();
   }
 });
+
+// Covers the 'malformed' / 'not-a-backup' ImportError branches — exercised
+// when a user picks a file that isn't one of our backups at all.
+test('backup: importing an unrelated file shows a clear error and leaves state unchanged', async ({
+  context,
+  board,
+}) => {
+  const page = await openBoard(context, board);
+  await page.getByTestId('add-input-happy').fill('Starting state');
+  await page.getByTestId('add-button-happy').click();
+  await expect(
+    page.getByTestId('items-happy').getByText('Starting state'),
+  ).toBeVisible();
+
+  const path = join(tmpdir(), `retro-test-not-a-backup-${Date.now()}.txt`);
+  writeFileSync(path, 'this is definitely not a retro backup file');
+
+  await page.getByTestId('import-file-input').setInputFiles(path);
+
+  await expect(page.getByTestId('import-error')).toBeVisible({ timeout: 5_000 });
+  await expect(page.getByTestId('import-error')).toContainText('not a valid retro backup');
+  await expect(
+    page.getByTestId('items-happy').getByText('Starting state'),
+  ).toBeVisible();
+});

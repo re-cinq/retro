@@ -83,3 +83,19 @@ test('R3: items from previous retros can be viewed in the archive', async ({
   await expect(drawer.getByText('Item to archive', { exact: true })).toBeVisible();
   await expect(drawer.getByText('Another archived item', { exact: true })).toBeVisible();
 });
+
+// Empty-archive state: first-time visitors see a friendly message before any
+// retro has been ended. Without this, a regression could silently render a
+// blank drawer.
+test('archive: empty state message appears before any retro has ended', async ({
+  context,
+  board,
+}) => {
+  const page = await openBoard(context, board);
+  await page.getByRole('button', { name: 'Archived', exact: true }).click();
+  const drawer = page.getByTestId('archive-drawer');
+  await expect(drawer).toBeVisible();
+  await expect(page.getByTestId('archive-drawer-empty')).toContainText(
+    'No archived retros yet',
+  );
+});
